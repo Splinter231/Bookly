@@ -17,7 +17,8 @@ class BookApiMappingTest {
                 authors = null,
                 description = null,
                 imageLinks = null,
-                previewLink = "http://preview"
+                previewLink = "http://preview",
+                categories = null
             )
         )
         

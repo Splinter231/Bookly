@@ -1,7 +1,7 @@
 package kz.aitu.bookly.data.remote.api
 
+import kz.aitu.bookly.data.remote.model.BookItemDto
 import kz.aitu.bookly.data.remote.model.BooksResponseDto
-import kz.aitu.bookly.data.remote.model.VolumeInfoDto
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -16,5 +16,5 @@ interface BooksApi {
     ): BooksResponseDto
 
     @GET("volumes/{bookId}")
-    suspend fun getBook(@Path("bookId") bookId: String): VolumeInfoDto
+    suspend fun getBook(@Path("bookId") bookId: String): BookItemDto
 }

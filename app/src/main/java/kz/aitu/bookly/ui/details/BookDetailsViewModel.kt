@@ -15,6 +15,12 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+sealed class BookDetailsUiState {
+    object Loading : BookDetailsUiState()
+    data class Success(val book: Book) : BookDetailsUiState()
+    data class Error(val message: String) : BookDetailsUiState()
+}
+
 @HiltViewModel
 class BookDetailsViewModel @Inject constructor(
     private val booksRepository: BooksRepository,
@@ -25,8 +31,8 @@ class BookDetailsViewModel @Inject constructor(
 
     private val bookId: String = checkNotNull(savedStateHandle["bookId"])
 
-    private val _book = MutableStateFlow<Book?>(null)
-    val book: StateFlow<Book?> = _book
+    private val _uiState = MutableStateFlow<BookDetailsUiState>(BookDetailsUiState.Loading)
+    val uiState: StateFlow<BookDetailsUiState> = _uiState
 
     private val _recommendations = MutableStateFlow<List<Book>>(emptyList())
     val recommendations: StateFlow<List<Book>> = _recommendations
@@ -46,20 +52,26 @@ class BookDetailsViewModel @Inject constructor(
         loadBook()
     }
 
-    private fun loadBook() {
+    fun loadBook() {
+        _uiState.value = BookDetailsUiState.Loading
         viewModelScope.launch {
-            booksRepository.getBookDetails(bookId).onSuccess { loadedBook ->
-                _book.value = loadedBook
-                // Формируем более точный поисковый запрос для рекомендаций
-                val category = loadedBook.categories.firstOrNull()
-                val titleWords = loadedBook.title.split(" ").take(2).joinToString(" ")
-                val smartQuery = if (category != null && category.isNotBlank()) {
-                    "\"$titleWords\"+subject:\"$category\""
-                } else {
-                    titleWords
+            booksRepository.getBookDetails(bookId).fold(
+                onSuccess = { loadedBook ->
+                    _uiState.value = BookDetailsUiState.Success(loadedBook)
+                    // Формируем более точный поисковый запрос для рекомендаций
+                    val category = loadedBook.categories.firstOrNull()
+                    val titleWords = loadedBook.title.split(" ").take(2).joinToString(" ")
+                    val smartQuery = if (category != null && category.isNotBlank()) {
+                        "\"$titleWords\"+subject:\"$category\""
+                    } else {
+                        titleWords
+                    }
+                    loadRecommendations(smartQuery)
+                },
+                onFailure = { error ->
+                    _uiState.value = BookDetailsUiState.Error(error.message ?: "Failed to load book details")
                 }
-                loadRecommendations(smartQuery)
-            }
+            )
         }
     }
 

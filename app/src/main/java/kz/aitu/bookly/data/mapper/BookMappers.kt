@@ -9,7 +9,7 @@ import kz.aitu.bookly.domain.model.Book
 fun BookItemDto.toDomain(): Book {
     return Book(
         id = id,
-        title = volumeInfo.title,
+        title = volumeInfo.title ?: "No Title",
         authors = volumeInfo.authors?.joinToString(", ") ?: "Unknown author",
         description = volumeInfo.description ?: "No description",
         imageUrl = volumeInfo.imageLinks?.thumbnail?.replace("http://", "https://") ?: "",
@@ -22,7 +22,7 @@ fun BookItemDto.toDomain(): Book {
 fun VolumeInfoDto.toDomain(id: String): Book {
     return Book(
         id = id,
-        title = title,
+        title = title ?: "No Title",
         authors = authors?.joinToString(", ") ?: "Unknown author",
         description = description ?: "No description",
         imageUrl = imageLinks?.thumbnail?.replace("http://", "https://") ?: "",

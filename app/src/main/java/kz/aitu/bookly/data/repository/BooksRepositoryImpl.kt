@@ -26,12 +26,14 @@ class BooksRepositoryImpl @Inject constructor(
             val response = retryIO { api.searchBooks(query, startIndex) }
             val books = response.items?.map { it.toDomain() } ?: emptyList()
             
-            if (page == 0 && books.isNotEmpty()) {
+            // Кешируем все загруженные книги
+            if (books.isNotEmpty()) {
                 dao.insertBooks(books.map { it.toEntity() })
             }
             Result.success(books)
         } catch (e: Exception) {
             AppLogger.e("Error searching books: ${e.message}", e)
+            // При ошибке сети, пытаемся отдать кеш только для первой страницы
             if (page == 0) {
                 val cachedBooks = dao.getAllBooks().first().map { it.toDomain() }
                 if (cachedBooks.isNotEmpty()) {
@@ -45,7 +47,9 @@ class BooksRepositoryImpl @Inject constructor(
     override suspend fun getBookDetails(bookId: String): Result<Book> {
         return try {
             val response = retryIO { api.getBook(bookId) }
-            val book = response.toDomain(bookId)
+            val book = response.toDomain()
+            // Обновляем кеш с полной информацией о книге
+            dao.insertBooks(listOf(book.toEntity()))
             Result.success(book)
         } catch (e: Exception) {
             AppLogger.e("Error getting book details: ${e.message}", e)

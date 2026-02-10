@@ -24,6 +24,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -40,7 +41,7 @@ fun BookDetailsScreen(
     onBookClick: (String) -> Unit,
     viewModel: BookDetailsViewModel = hiltViewModel()
 ) {
-    val book by viewModel.book.collectAsState()
+    val uiState by viewModel.uiState.collectAsState()
     val reviews by viewModel.reviews.collectAsState()
     val status by viewModel.userBookStatus.collectAsState()
     val recommendations by viewModel.recommendations.collectAsState()
@@ -58,7 +59,15 @@ fun BookDetailsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(book?.title ?: "Book Details") },
+                title = { 
+                    Text(
+                        text = when (val state = uiState) {
+                            is BookDetailsUiState.Success -> state.book.title
+                            else -> "Book Details"
+                        },
+                        maxLines = 1
+                    ) 
+                },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -67,168 +76,192 @@ fun BookDetailsScreen(
             )
         }
     ) { padding ->
-        book?.let { b ->
-            LazyColumn(
-                modifier = Modifier
-                    .padding(padding)
-                    .fillMaxSize(),
-                contentPadding = PaddingValues(vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp)
-            ) {
-                item {
+        Box(modifier = Modifier.padding(padding).fillMaxSize()) {
+            when (val state = uiState) {
+                is BookDetailsUiState.Loading -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        LoadingAnimation()
+                    }
+                }
+                is BookDetailsUiState.Error -> {
                     Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
+                        modifier = Modifier.fillMaxSize().padding(16.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        AsyncImage(
-                            model = b.imageUrl,
-                            contentDescription = null,
-                            modifier = Modifier
-                                .width(150.dp)
-                                .height(220.dp)
-                                .clip(RoundedCornerShape(8.dp)),
-                            contentScale = ContentScale.Crop
+                        Text(
+                            text = state.message,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.bodyLarge
                         )
                         Spacer(modifier = Modifier.height(16.dp))
-                        Text(b.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text(b.authors, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary)
-                        
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                            Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFFFB400))
-                            Text(
-                                text = if (avgRating > 0) " %.1f".format(avgRating) else " No rating",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.width(16.dp))
-                            TextButton(onClick = { showReviewsSheet = true }) {
-                                Icon(Icons.Default.Comment, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("${reviews.size} Reviews")
-                            }
+                        Button(onClick = { viewModel.loadBook() }) {
+                            Text("Retry")
                         }
                     }
                 }
-
-                item {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                        Text("My Status", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ReadingStatus.entries.forEach { s ->
-                                val isSelected = status?.status == s
-                                val containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-                                val contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                                
-                                Box(
+                is BookDetailsUiState.Success -> {
+                    val b = state.book
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(24.dp)
+                    ) {
+                        item {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                            ) {
+                                AsyncImage(
+                                    model = b.imageUrl,
+                                    contentDescription = null,
                                     modifier = Modifier
-                                        .padding(vertical = 4.dp)
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(containerColor)
-                                        .clickable { viewModel.updateStatus(s) }
-                                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                                ) {
+                                        .width(150.dp)
+                                        .height(220.dp)
+                                        .clip(RoundedCornerShape(8.dp)),
+                                    contentScale = ContentScale.Crop
+                                )
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Text(b.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                                Text(b.authors, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary, textAlign = TextAlign.Center)
+                                
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                                    Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFFFB400))
                                     Text(
-                                        text = s.name.lowercase().replace("_", " ").replaceFirstChar { it.uppercase() },
-                                        color = contentColor,
-                                        style = MaterialTheme.typography.labelLarge
+                                        text = if (avgRating > 0) " %.1f".format(avgRating) else " No rating",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold
                                     )
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                    TextButton(onClick = { showReviewsSheet = true }) {
+                                        Icon(Icons.Default.Comment, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("${reviews.size} Reviews")
+                                    }
                                 }
                             }
                         }
-                    }
-                }
 
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text("Progress", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text("${status?.progress ?: 0} pages read", style = MaterialTheme.typography.bodyMedium)
-                        }
-                        Button(onClick = { showProgressDialog = true }) {
-                            Text("Update")
-                        }
-                    }
-                }
-
-                item {
-                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (b.previewLink.isNotEmpty()) {
-                            Button(
-                                onClick = {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(b.previewLink))
-                                    context.startActivity(intent)
-                                },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
-                            ) {
-                                Text("READ ONLINE")
+                        item {
+                            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                Text("My Status", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Spacer(modifier = Modifier.height(8.dp))
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    ReadingStatus.entries.forEach { s ->
+                                        val isSelected = status?.status == s
+                                        val containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+                                        val contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(vertical = 4.dp)
+                                                .clip(RoundedCornerShape(20.dp))
+                                                .background(containerColor)
+                                                .clickable { viewModel.updateStatus(s) }
+                                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                        ) {
+                                            Text(
+                                                text = s.name.lowercase().replace("_", " ").replaceFirstChar { it.uppercase() },
+                                                color = contentColor,
+                                                style = MaterialTheme.typography.labelLarge
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
-                        OutlinedButton(
-                            onClick = { showReviewDialog = true },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("WRITE REVIEW")
-                        }
-                    }
-                }
 
-                item {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                        Text("Description", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(b.description, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                
-                if (recommendations.isNotEmpty()) {
-                    item {
-                        Text(
-                            "Similar Books", 
-                            style = MaterialTheme.typography.titleMedium, 
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-                    }
-                    item {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(recommendations) { recommendedBook ->
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier.width(120.dp).clickable { onBookClick(recommendedBook.id) }
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text("Progress", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text("${status?.progress ?: 0} pages read", style = MaterialTheme.typography.bodyMedium)
+                                }
+                                Button(onClick = { showProgressDialog = true }) {
+                                    Text("Update")
+                                }
+                            }
+                        }
+
+                        item {
+                            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (b.previewLink.isNotEmpty()) {
+                                    Button(
+                                        onClick = {
+                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(b.previewLink))
+                                            context.startActivity(intent)
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
+                                    ) {
+                                        Text("READ ONLINE")
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = { showReviewDialog = true },
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    AsyncImage(
-                                        model = recommendedBook.imageUrl,
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .width(100.dp)
-                                            .height(150.dp)
-                                            .clip(RoundedCornerShape(8.dp)),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(recommendedBook.title, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                    Text("WRITE REVIEW")
+                                }
+                            }
+                        }
+
+                        item {
+                            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                Text("Description", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(b.description, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                        
+                        if (recommendations.isNotEmpty()) {
+                            item {
+                                Text(
+                                    "Similar Books", 
+                                    style = MaterialTheme.typography.titleMedium, 
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                            }
+                            item {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    items(recommendations) { recommendedBook ->
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            modifier = Modifier.width(120.dp).clickable { onBookClick(recommendedBook.id) }
+                                        ) {
+                                            AsyncImage(
+                                                model = recommendedBook.imageUrl,
+                                                contentDescription = null,
+                                                modifier = Modifier
+                                                    .width(100.dp)
+                                                    .height(150.dp)
+                                                    .clip(RoundedCornerShape(8.dp)),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            Text(recommendedBook.title, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-        } ?: Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            LoadingAnimation()
         }
     }
 

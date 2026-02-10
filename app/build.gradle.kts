@@ -16,9 +16,9 @@ android {
         minSdk = 24
         targetSdk = 35
         
-        // Final: Semantic Versioning
-        versionCode = 2
-        versionName = "1.1.0" // Version 1.1 for Final Release
+        // Final Patch Release
+        versionCode = 3
+        versionName = "1.1.1" // Patch for pagination crash
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -29,19 +29,15 @@ android {
             buildConfigField("boolean", "ENABLE_LOGS", "true")
         }
         release {
-            isMinifyEnabled = true // Enable R8 for code shrinking
+            isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
             buildConfigField("boolean", "ENABLE_LOGS", "false")
-            // Signed release build evidence:
-            // В реальном проекте здесь были бы ссылки на keystore. 
-            // Для защиты мы подготовим APK вручную через Build -> Generate Signed Bundle/APK
         }
     }
     
-    // Enable BuildConfig
     buildFeatures {
         compose = true
         buildConfig = true

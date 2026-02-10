@@ -12,6 +12,9 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import java.net.UnknownHostException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
 
 @OptIn(FlowPreview::class)
 @HiltViewModel
@@ -73,15 +76,17 @@ class SearchViewModel @Inject constructor(
         if (isFetching || (isEndReached && !newSearch) || (trimmedQuery.isEmpty() && query.isNotEmpty())) return
         
         isFetching = true
-        val currentState = _uiState.value
         
         if (newSearch) {
             currentPage = 0
             isEndReached = false
             lastQuery = trimmedQuery
             _uiState.value = SearchUiState.Loading
-        } else if (currentState is SearchUiState.Success) {
-            _uiState.value = currentState.copy(isLoadingMore = true)
+        } else {
+            val currentState = _uiState.value
+            if (currentState is SearchUiState.Success) {
+                _uiState.value = currentState.copy(isLoadingMore = true)
+            }
         }
 
         viewModelScope.launch {
@@ -90,15 +95,31 @@ class SearchViewModel @Inject constructor(
                     if (newBooks.isEmpty()) {
                         isEndReached = true
                     }
-                    val currentBooks = if (newSearch) emptyList() else (currentState as? SearchUiState.Success)?.books ?: emptyList()
+                    
+                    val currentState = _uiState.value
+                    val currentBooks = if (newSearch || currentState !is SearchUiState.Success) {
+                        emptyList()
+                    } else {
+                        currentState.books
+                    }
+
+                    val existingIds = currentBooks.map { it.id }.toSet()
+                    val filteredNewBooks = newBooks.filter { it.id !in existingIds }
+                    
                     _uiState.value = SearchUiState.Success(
-                        books = currentBooks + newBooks,
+                        books = currentBooks + filteredNewBooks,
                         isLoadingMore = false
                     )
                     currentPage++
                 },
                 onFailure = { error ->
-                    _uiState.value = SearchUiState.Error(error.message ?: "An error occurred")
+                    val errorMessage = when (error) {
+                        is UnknownHostException -> "No internet connection (Host unreachable)"
+                        is ConnectException -> "Failed to connect to the server"
+                        is SocketTimeoutException -> "Connection timed out"
+                        else -> error.message ?: "An unexpected error occurred"
+                    }
+                    _uiState.value = SearchUiState.Error(errorMessage)
                 }
             )
             isFetching = false
