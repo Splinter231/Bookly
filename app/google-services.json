@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "545158387889",
+    "firebase_url": "https://bookly-3406d-default-rtdb.firebaseio.com",
+    "project_id": "bookly-3406d",
+    "storage_bucket": "bookly-3406d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:545158387889:android:7d03d33af9fae20c59aa90",
+        "android_client_info": {
+          "package_name": "kz.aitu.bookly"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCZl3ULQQHvtnxrr4kVI7y7y8ucLFFdFVQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
