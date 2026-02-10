@@ -1,11 +1,15 @@
 package kz.aitu.bookly.data.local.entity
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverters
 import kz.aitu.bookly.data.local.util.Converters
 
-@Entity(tableName = "books")
+@Entity(
+    tableName = "books",
+    indices = [Index(value = ["title"]), Index(value = ["authors"])]
+)
 @TypeConverters(Converters::class)
 data class BookEntity(
     @PrimaryKey val id: String,

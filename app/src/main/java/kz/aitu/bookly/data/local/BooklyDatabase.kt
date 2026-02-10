@@ -9,7 +9,7 @@ import kz.aitu.bookly.data.local.entity.BookEntity
 import kz.aitu.bookly.data.local.entity.UserBookStatusEntity
 import kz.aitu.bookly.data.local.util.Converters
 
-@Database(entities = [BookEntity::class, UserBookStatusEntity::class], version = 4, exportSchema = false)
+@Database(entities = [BookEntity::class, UserBookStatusEntity::class], version = 5, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class BooklyDatabase : RoomDatabase() {
     abstract fun bookDao(): BookDao

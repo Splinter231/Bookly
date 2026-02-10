@@ -6,6 +6,8 @@ import kz.aitu.bookly.data.mapper.toEntity
 import kz.aitu.bookly.data.remote.api.BooksApi
 import kz.aitu.bookly.domain.model.Book
 import kz.aitu.bookly.domain.repository.BooksRepository
+import kz.aitu.bookly.util.AppLogger
+import kz.aitu.bookly.util.retryIO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -19,34 +21,34 @@ class BooksRepositoryImpl @Inject constructor(
 ) : BooksRepository {
 
     override suspend fun searchBooks(query: String, page: Int): Result<List<Book>> {
-        try {
+        return try {
             val startIndex = page * 20
-            val response = api.searchBooks(query, startIndex)
+            val response = retryIO { api.searchBooks(query, startIndex) }
             val books = response.items?.map { it.toDomain() } ?: emptyList()
             
             if (page == 0 && books.isNotEmpty()) {
                 dao.insertBooks(books.map { it.toEntity() })
             }
-            return Result.success(books)
+            Result.success(books)
         } catch (e: Exception) {
+            AppLogger.e("Error searching books: ${e.message}", e)
             if (page == 0) {
                 val cachedBooks = dao.getAllBooks().first().map { it.toDomain() }
-                return if (cachedBooks.isNotEmpty()) {
-                    Result.success(cachedBooks)
-                } else {
-                    Result.failure(e)
+                if (cachedBooks.isNotEmpty()) {
+                    return Result.success(cachedBooks)
                 }
             }
-            return Result.failure(e)
+            Result.failure(e)
         }
     }
 
     override suspend fun getBookDetails(bookId: String): Result<Book> {
         return try {
-            val response = api.getBook(bookId)
+            val response = retryIO { api.getBook(bookId) }
             val book = response.toDomain(bookId)
             Result.success(book)
         } catch (e: Exception) {
+            AppLogger.e("Error getting book details: ${e.message}", e)
             val cachedBook = dao.getBookById(bookId)?.toDomain()
             if (cachedBook != null) {
                 Result.success(cachedBook)
@@ -66,14 +68,13 @@ class BooksRepositoryImpl @Inject constructor(
         return dao.getBookById(id)?.toDomain()
     }
 
-    override suspend fun getRecommendations(category: String): Result<List<Book>> {
-        // Чтобы рекомендации были точнее, мы попробуем найти книги по названию категории
-        // и добавим небольшую хитрость для BookDetailsViewModel
+    override suspend fun getRecommendations(query: String): Result<List<Book>> {
         return try {
-            val response = api.searchBooks(category, 0, 10)
+            val response = retryIO { api.searchBooks(query, 0, 10) }
             val books = response.items?.map { it.toDomain() } ?: emptyList()
             Result.success(books)
         } catch (e: Exception) {
+            AppLogger.e("Error getting recommendations: ${e.message}", e)
             Result.failure(e)
         }
     }

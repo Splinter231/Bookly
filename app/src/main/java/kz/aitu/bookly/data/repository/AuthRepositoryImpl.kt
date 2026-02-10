@@ -1,7 +1,11 @@
 package kz.aitu.bookly.data.repository
 
+import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseUser
 import kz.aitu.bookly.domain.repository.AuthRepository
 import kotlinx.coroutines.channels.awaitClose
@@ -33,7 +37,7 @@ class AuthRepositoryImpl @Inject constructor(
             firebaseAuth.signInWithEmailAndPassword(email.trim(), pass).await()
             Result.success(Unit)
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(Exception(mapAuthException(e)))
         }
     }
 
@@ -42,7 +46,7 @@ class AuthRepositoryImpl @Inject constructor(
             firebaseAuth.createUserWithEmailAndPassword(email.trim(), pass).await()
             Result.success(Unit)
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(Exception(mapAuthException(e)))
         }
     }
 
@@ -51,7 +55,7 @@ class AuthRepositoryImpl @Inject constructor(
             firebaseAuth.sendPasswordResetEmail(email.trim()).await()
             Result.success(Unit)
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(Exception(mapAuthException(e)))
         }
     }
 
@@ -60,15 +64,13 @@ class AuthRepositoryImpl @Inject constructor(
             val user = firebaseAuth.currentUser ?: throw Exception("User not logged in")
             val email = user.email ?: throw Exception("Email not found")
             
-            // Сначала нужно переаутентифицировать пользователя для смены пароля
             val credential = EmailAuthProvider.getCredential(email, oldPass)
             user.reauthenticate(credential).await()
             
-            // Затем меняем пароль
             user.updatePassword(newPass).await()
             Result.success(Unit)
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(Exception(mapAuthException(e, isPasswordChange = true)))
         }
     }
 
@@ -78,5 +80,18 @@ class AuthRepositoryImpl @Inject constructor(
 
     override fun isUserLoggedIn(): Boolean {
         return firebaseAuth.currentUser != null
+    }
+
+    private fun mapAuthException(e: Exception, isPasswordChange: Boolean = false): String {
+        return when (e) {
+            is FirebaseNetworkException -> "No internet connection. Please check your network."
+            is FirebaseAuthInvalidCredentialsException -> {
+                if (isPasswordChange) "Incorrect current password."
+                else "Invalid email or password."
+            }
+            is FirebaseAuthInvalidUserException -> "No account found with this email."
+            is FirebaseAuthUserCollisionException -> "An account with this email already exists."
+            else -> e.message ?: "An unexpected error occurred."
+        }
     }
 }

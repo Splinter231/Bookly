@@ -69,11 +69,6 @@ class SearchViewModel @Inject constructor(
     }
 
     fun searchBooks(query: String = lastQuery, newSearch: Boolean = false) {
-        if (!isOnline.value) {
-            _uiState.value = SearchUiState.Error("No internet connection. Please turn on internet to see books.")
-            return
-        }
-
         val trimmedQuery = query.trim()
         if (isFetching || (isEndReached && !newSearch) || (trimmedQuery.isEmpty() && query.isNotEmpty())) return
         

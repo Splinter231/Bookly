@@ -50,7 +50,6 @@ fun SearchScreen(
                         modifier = Modifier.fillMaxWidth().padding(end = 16.dp),
                         singleLine = true,
                         shape = MaterialTheme.shapes.medium,
-                        enabled = isOnline
                     )
                 },
                 actions = {
@@ -62,17 +61,17 @@ fun SearchScreen(
         }
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
-            if (!isOnline) {
-                NoInternetContent { viewModel.searchBooks(newSearch = true) }
-            } else {
-                when (val state = uiState) {
-                    is SearchUiState.Idle -> {}
-                    is SearchUiState.Loading -> {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            LoadingAnimation()
-                        }
+            when (val state = uiState) {
+                is SearchUiState.Idle -> {}
+                is SearchUiState.Loading -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        LoadingAnimation()
                     }
-                    is SearchUiState.Error -> {
+                }
+                is SearchUiState.Error -> {
+                    if (!isOnline && (state.message.contains("Network") || state.message.contains("Unable to resolve host"))) {
+                        NoInternetContent { viewModel.searchBooks(newSearch = true) }
+                    } else {
                         Column(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.Center,
@@ -84,12 +83,32 @@ fun SearchScreen(
                             }
                         }
                     }
-                    is SearchUiState.Success -> {
-                        if (state.books.isEmpty()) {
+                }
+                is SearchUiState.Success -> {
+                    if (state.books.isEmpty()) {
+                        if (!isOnline) {
+                            NoInternetContent { viewModel.searchBooks(newSearch = true) }
+                        } else {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Text("No books found")
                             }
-                        } else {
+                        }
+                    } else {
+                        Column {
+                            if (!isOnline) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.errorContainer,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        "Offline Mode - Showing cached results",
+                                        modifier = Modifier.padding(8.dp).fillMaxWidth(),
+                                        textAlign = TextAlign.Center,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                }
+                            }
                             LazyColumn(
                                 state = listState,
                                 modifier = Modifier.fillMaxSize(),
@@ -113,10 +132,12 @@ fun SearchScreen(
                                     }
                                 }
 
-                                item {
-                                    LaunchedEffect(state.books.size) {
-                                        if (!state.isLoadingMore) {
-                                            viewModel.searchBooks()
+                                if (isOnline) {
+                                    item {
+                                        LaunchedEffect(state.books.size) {
+                                            if (!state.isLoadingMore) {
+                                                viewModel.searchBooks()
+                                            }
                                         }
                                     }
                                 }
@@ -150,7 +171,7 @@ fun NoInternetContent(onRetry: () -> Unit) {
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Please turn on internet to see books. You can still access your library in offline mode.",
+            text = "Please check your connection and try again. You can still access your library offline.",
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.secondary
